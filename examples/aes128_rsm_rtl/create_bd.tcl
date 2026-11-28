@@ -9,6 +9,14 @@
 #
 
 
+# The project routine sources this script before generating the wrapper.
+if {[current_project -quiet] eq ""} {
+	set bd_script [file normalize [info script]]
+	source [file join [file dirname $bd_script] .. .. vivado create-shell-project.tcl]
+	::cw305_shell::create_shell_project project_aes128_rsm_rtl "" $bd_script
+	return
+}
+
 variable design_name
 set design_name main
 
@@ -33,11 +41,13 @@ set current_ip_repo_paths [get_property "ip_repo_paths" $src_set]
 # append
 set aes_rtl_core_ip_repo "[file join $ip_repo_loc "aes128_rsm_rtl_1_0" ]"
 if { [lsearch -exact $current_ip_repo_paths $aes_rtl_core_ip_repo] == -1 } {
-	# concat space separated paths
-	set current_ip_repo_paths [concat $current_ip_repo_paths $aes_rtl_core_ip_repo]
+	lappend current_ip_repo_paths $aes_rtl_core_ip_repo
 	set_property "ip_repo_paths" $current_ip_repo_paths $src_set
 }
 update_ip_catalog -rebuild
+if {[get_ipdefs -all $aes_rtl_core_ip] eq ""} {
+	error "IP $aes_rtl_core_ip was not found. Check the example IP repository and its setup."
+}
 
 
 # update block design
@@ -46,15 +56,13 @@ set parentCell [get_bd_cells /]
 # Get object for parentCell
 set parentObj [get_bd_cells $parentCell]
 if { $parentObj == "" } {
-	catch {common::send_gid_msg -ssname BD::TCL -id 2090 -severity "ERROR" "Unable to find parent cell <$parentCell>!"}
-	return
+	error "Unable to find parent cell <$parentCell>!"
 }
 
 # Make sure parentObj is hier blk
 set parentType [get_property TYPE $parentObj]
 if { $parentType ne "hier" } {
-	catch {common::send_gid_msg -ssname BD::TCL -id 2091 -severity "ERROR" "Parent <$parentObj> has TYPE = <$parentType>. Expected to be <hier>."}
-	return
+	error "Parent <$parentObj> has TYPE = <$parentType>. Expected to be <hier>."
 }
 
 # Save current instance; Restore later
