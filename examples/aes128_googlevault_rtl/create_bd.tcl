@@ -5,7 +5,7 @@
 #    Project:       cw305-shell
 #    Author:        Takuya Kojima in University of Tsukuba (tkojima@lila.cs.tsukuba.ac.jp)
 #    Created Date:  20-10-2026 20:56:27
-#    Last Modified: 20-10-2026 20:56:42
+#    Last Modified: 29-11-2026 02:37:34
 #
 
 
@@ -76,6 +76,7 @@ set_property -dict [list \
 
 # Create instance: aes_rtl_core_0, and set properties
 set aes_rtl_core_0 [ create_bd_cell -type ip -vlnv $aes_rtl_core_ip aes_rtl_core_0 ]
+set_property CONFIG.ENABLE_EXTERNAL_TRIGGER {true} $aes_rtl_core_0
 
 # obtain system reset signal generator
 set rst_sys_clk [ get_bd_cells rst_sys_clk ]
