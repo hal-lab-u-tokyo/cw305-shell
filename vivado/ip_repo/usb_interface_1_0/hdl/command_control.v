@@ -5,7 +5,7 @@
 //    Project:       cw305-shell
 //    Author:        Takuya Kojima in The University of Tokyo (tkojima@hal.ipc.i.u-tokyo.ac.jp)
 //    Created Date:  23-01-2025 07:01:37
-//    Last Modified: 23-01-2025 07:01:39
+//    Last Modified: 07-12-2026 14:05:24
 //
 
 
@@ -17,9 +17,6 @@ module command_control #(
 ) (
 	input wire clk,
 	input wire reset_n,
-
-	output wire [10:0] debug_state,
-	output wire [31:0] debug_reset_count,
 
 	// internal read/write control
 	output wire [`WORD_B] o_addr,
@@ -36,7 +33,7 @@ module command_control #(
 	input wire usb_rd_n,
 	input wire usb_wr_n,
 	input wire usb_ce_n,
-	output wire usb_isout,
+	output wire usb_is_input,
 
 	// soft reset signal
 	output wire o_sw_reset_n
@@ -317,7 +314,7 @@ module command_control #(
 						end
 					end
 					STATE_RESET: begin
-						if (r_reset_count == RESET_CYCLES) begin
+						if (r_reset_count == RESET_CYCLES - 1) begin
 							r_state <= STATE_RESPOND;
 							r_response <= `RESPONSE_CMD_OK;
 						end else begin
@@ -386,28 +383,31 @@ module command_control #(
 
 	// response timing control
 	// 2 cycle delay for response after rd_n is deasserted
+	reg [`BYTE_B] r_outstanding_response;
 	reg [`BYTE_B] r_response_out;
-	reg [1:0] r_isout_pipe;
+	reg [1:0] r_is_input_pipe;
 	always @(posedge clk or negedge reset_n) begin
 		if (!reset_n) begin
 			r_response_out <= `RESPONSE_NOT_READY;
-			r_isout_pipe <= 0;
+			r_outstanding_response <= `RESPONSE_NOT_READY;
+			r_is_input_pipe <= 2'b11;
 		end else begin
-			r_isout_pipe <= {r_isout_pipe[0], (usb_ce_n == `ENABLE_ && usb_rd_n == `ENABLE_)};
+			r_response_out <= r_outstanding_response;
+			r_is_input_pipe <= {r_is_input_pipe[0], (usb_ce_n != `ENABLE_ || usb_rd_n != `ENABLE_)};
 			// latch response data
 			if (w_read_enable) begin
 				case (r_state)
 					STATE_SEND_READY: begin
-						r_response_out <= `RESPONSE_READY;
+						r_outstanding_response <= `RESPONSE_READY;
 					end
 					STATE_SEND_DATA: begin
-						r_response_out <= w_read_buf_data[r_byte_count * 8 +: 8];
+						r_outstanding_response <= w_read_buf_data[r_byte_count * 8 +: 8];
 					end
 					STATE_RESPOND: begin
-						r_response_out <= r_response;
+						r_outstanding_response <= r_response;
 					end
 					default: begin
-						r_response_out <= `RESPONSE_NOT_READY;
+						r_outstanding_response <= `RESPONSE_NOT_READY;
 					end
 				endcase
 			end
@@ -416,7 +416,7 @@ module command_control #(
 
 	// output to usb interface
 	assign o_response = r_response_out;
-	assign usb_isout = r_isout_pipe[1];
+	assign usb_is_input = r_is_input_pipe[1];
 
 	// output to internal bus
 	assign o_addr = (r_state[STATE_WAIT_READ_B]) ? r_addr + (r_read_data_count * 4) :

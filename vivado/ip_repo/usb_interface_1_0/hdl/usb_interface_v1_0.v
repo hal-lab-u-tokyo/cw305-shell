@@ -5,7 +5,7 @@
 //    Project:       cw305-shell
 //    Author:        Takuya Kojima in The University of Tokyo (tkojima@hal.ipc.i.u-tokyo.ac.jp)
 //    Created Date:  23-01-2025 07:02:04
-//    Last Modified: 27-01-2025 09:42:42
+//    Last Modified: 07-12-2026 12:31:13
 //
 
 `timescale 1 ns / 1 ps
@@ -77,7 +77,7 @@ module usb_interface_v1_0 #
 	wire [`WORD_B] w_usb_read_data;
 	wire w_usb_read_req;
 	wire w_usb_read_valid;
-	wire w_is_output;
+	wire w_is_input;
 	wire [`BYTE_B] w_usb_in_data;
 	wire [`BYTE_B] w_usb_out_data;
 
@@ -132,7 +132,7 @@ module usb_interface_v1_0 #
 			.O(w_usb_in_data[i]),  // 1-bit output: Buffer output
 			.I(w_usb_out_data[i]),  // 1-bit input: Buffer input
 			.IO(usb_data[i]), // 1-bit inout: Buffer inout (connect directly to top-level port)
-			.T(!w_is_output)  // 1-bit input: 3-state enable input
+			.T(w_is_input)  // 1-bit input: 3-state enable input
 			);
 		end
 	endgenerate
@@ -158,7 +158,7 @@ module usb_interface_v1_0 #
 		.usb_wr_n(usb_wr_n),
 		.usb_ce_n(usb_ce_n),
 		.usb_flit_data({usb_addr, w_usb_in_data}),
-		.usb_isout(w_is_output)
+		.usb_is_input(w_is_input)
 	);
 
 	cdc_pulse cdc_pulse_inst (
